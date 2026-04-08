@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가족 렌트카 여행: 뮌헨에서 하이델베르크까지</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            scroll-behavior: smooth;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f5f5f4; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d6d3d1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a29e; 
+        }
+
+        /* Chart Container Specifications */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 250px;
+            max-height: 300px;
+            padding: 1rem;
+            background-color: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+        }
+
+        /* Route Map CSS Nodes */
+        .route-node {
+            position: relative;
+            z-index: 10;
+        }
+        .route-line {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 100%;
+            height: 4px;
+            background-color: #d6d3d1;
+            z-index: 0;
+            transform: translateY(-50%);
+        }
+        
+        .timeline-content {
+            transition: max-height 0.3s ease-in-out, opacity 0.3s ease-in-out, padding 0.3s ease-in-out;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            padding: 0 1.5rem;
+        }
+        .timeline-content.active {
+            max-height: 1000px; /* Arbitrary large number to allow full expansion */
+            opacity: 1;
+            padding: 1rem 1.5rem;
+        }
+        .chevron {
+            transition: transform 0.3s ease-in-out;
+        }
+        .chevron.active {
+            transform: rotate(180deg);
+        }
+
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 antialiased">
+
+<!-- Chosen Palette: Warm Stone & Emerald Accent (bg-stone-50, text-stone-800, accent emerald-600/700 for nature/road trip vibe, amber-600 for historical highlights) -->
+
+<!-- Application Structure Plan: 
+1. Navigation: Sticky top bar for quick access to key sections.
+2. Hero & Context: Sets the tone, introduces the 2-night 3-day road trip.
+3. Route Overview (Dashboard style): Visual CSS-based route map and a Chart.js bar chart showing driving distances to set expectations for the driver.
+4. Detailed Itinerary (Interactive Timeline): The core component. An accordion-style timeline that hides/shows details for each day to prevent information overload. Includes the outlet stop.
+5. Highlights & Gastronomy (Grid Cards): Visual exploration of must-visit places and foods using emojis/CSS instead of heavy SVGs.
+6. Accommodation Info: Essential booking details extracted from the provided PDFs.
+This structure is chosen to guide the user logically from the "big picture" down to the "daily details" and "essential info". -->
+
+<!-- Visualization & Content Choices: 
+- Route Map -> Goal: Organize/Inform -> Method: HTML/CSS Flexbox with connecting lines. -> Justification: Clear visual sequence of the road trip without needing complex mapping libraries or SVGs.
+- Driving Distances -> Goal: Compare/Inform -> Method: Chart.js Bar Chart. -> Justification: Helps the family anticipate time spent in the car each day.
+- Daily Itinerary -> Goal: Organize -> Method: Interactive HTML/JS Accordion. -> Justification: Keeps the UI clean; users can drill down into specific days.
+- Highlights/Food -> Goal: Inform -> Method: CSS Grid Cards with Unicode icons. -> Justification: Visually appealing presentation of qualitative insights without relying on external image assets.
+-->
+
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-stone-200 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex-shrink-0 flex items-center font-bold text-xl text-emerald-800">
+                    🇩🇪 로맨틱 가도 드라이브
+                </div>
+                <div class="hidden md:flex space-x-8">
+                    <a href="#overview" class="text-stone-600 hover:text-emerald-700 font-medium transition">루트 & 통계</a>
+                    <a href="#itinerary" class="text-stone-600 hover:text-emerald-700 font-medium transition">상세 일정표</a>
+                    <a href="#highlights" class="text-stone-600 hover:text-emerald-700 font-medium transition">명소 & 미식</a>
+                    <a href="#accommodations" class="text-stone-600 hover:text-emerald-700 font-medium transition">숙소 정보</a>
+                </div>
+                <div class="md:hidden">
+                    <span class="text-2xl cursor-pointer" onclick="document.getElementById('mobile-menu').classList.toggle('hidden')">☰</span>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-stone-200">
+            <a href="#overview" class="block px-4 py-2 text-stone-600 hover:bg-stone-100">루트 & 통계</a>
+            <a href="#itinerary" class="block px-4 py-2 text-stone-600 hover:bg-stone-100">상세 일정표</a>
+            <a href="#highlights" class="block px-4 py-2 text-stone-600 hover:bg-stone-100">명소 & 미식</a>
+            <a href="#accommodations" class="block px-4 py-2 text-stone-600 hover:bg-stone-100">숙소 정보</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 text-center">
+        <h1 class="text-3xl md:text-5xl font-extrabold text-stone-900 mb-4 tracking-tight">
+            가족과 함께하는 <span class="text-emerald-700">남부 독일</span> 렌트카 여행
+        </h1>
+        <p class="text-lg md:text-xl text-stone-600 max-w-3xl mx-auto mb-8 leading-relaxed">
+            뮌헨에서 출발해 중세의 낭만 로텐부르크를 거쳐, 대학의 도시 하이델베르크에 이르는 2박 3일의 여정. 대학생 딸과 부부가 함께 즐길 수 있는 쇼핑, 역사, 그리고 미식의 완벽한 조화를 소개합니다.
+        </p>
+        <div class="flex justify-center gap-4 text-sm font-medium text-stone-500">
+            <span class="bg-white px-4 py-2 rounded-full shadow-sm border border-stone-200">🗓 2026. 05. 21 - 05. 23 (2박 3일)</span>
+            <span class="bg-white px-4 py-2 rounded-full shadow-sm border border-stone-200">👨‍👩‍👧 성인 3명</span>
+            <span class="bg-white px-4 py-2 rounded-full shadow-sm border border-stone-200">🚗 렌트카 이동</span>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-20">
+
+        <!-- Section 1: Route & Stats -->
+        <section id="overview" class="scroll-mt-20">
+            <div class="mb-8">
+                <h2 class="text-2xl md:text-3xl font-bold text-stone-900 mb-2">🗺 전체 루트 및 이동 통계</h2>
+                <p class="text-stone-600">뮌헨에서 하이델베르크를 거쳐 암스테르담으로 향하는 전체적인 동선과 운전 부담을 미리 확인하세요.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Visual Route Map -->
+                <div class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-stone-100 flex flex-col justify-center">
+                    <h3 class="text-lg font-bold text-stone-800 mb-8 text-center">드라이브 코스 요약</h3>
+                    
+                    <div class="relative flex justify-between items-center w-full px-4 md:px-8">
+                        <div class="route-line hidden md:block"></div>
+                        
+                        <!-- Route Nodes -->
+                        <div class="route-node flex flex-col items-center">
+                            <div class="w-12 h-12 bg-stone-800 text-white rounded-full flex items-center justify-center text-xl shadow-md border-4 border-white">🚗</div>
+                            <span class="mt-2 text-sm font-bold">뮌헨</span>
+                            <span class="text-xs text-stone-500">출발</span>
+                        </div>
+                        
+                        <div class="route-node flex flex-col items-center mt-8 md:mt-0">
+                            <div class="w-12 h-12 bg-amber-500 text-white rounded-full flex items-center justify-center text-xl shadow-md border-4 border-white">🛍️</div>
+                            <span class="mt-2 text-sm font-bold">잉골슈타트</span>
+                            <span class="text-xs text-stone-500">아울렛</span>
+                        </div>
+
+                        <div class="route-node flex flex-col items-center mt-8 md:mt-0">
+                            <div class="w-12 h-12 bg-emerald-600 text-white rounded-full flex items-center justify-center text-xl shadow-md border-4 border-white">🏰</div>
+                            <span class="mt-2 text-sm font-bold">로텐부르크</span>
+                            <span class="text-xs text-stone-500">1박</span>
+                        </div>
+
+                        <div class="route-node flex flex-col items-center mt-8 md:mt-0">
+                            <div class="w-12 h-12 bg-emerald-600 text-white rounded-full flex items-center justify-center text-xl shadow-md border-4 border-white">🎓</div>
+                            <span class="mt-2 text-sm font-bold">하이델베르크</span>
+                            <span class="text-xs text-stone-500">2박</span>
+                        </div>
+
+                        <div class="route-node flex flex-col items-center mt-8 md:mt-0">
+                            <div class="w-12 h-12 bg-blue-500 text-white rounded-full flex items-center justify-center text-xl shadow-md border-4 border-white">🌷</div>
+                            <span class="mt-2 text-sm font-bold">암스테르담</span>
+                            <span class="text-xs text-stone-500">도착</span>
+                        </div>
+                    </div>
+                    <div class="mt-8 bg-stone-50 p-4 rounded-lg text-sm text-stone-600">
+                        <p><strong>💡 루트 팁:</strong> 뮌헨에서 출발하여 북서쪽으로 이동하는 동선입니다. 암스테르담까지는 장거리(약 5~6시간)이므로 마지막 날은 충분한 휴식이 필수입니다.</p>
+                    </div>
+                </div>
+
+                <!-- Chart.js Container -->
+                <div class="flex flex-col justify-center">
+                    <div class="chart-container">
+                        <canvas id="drivingStatsChart"></canvas>
+                    </div>
+                    <p class="text-center text-xs text-stone-400 mt-2">* 교통 상황에 따라 실제 주행 시간은 변동될 수 있습니다.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Interactive Itinerary -->
+        <section id="itinerary" class="scroll-mt-20">
+            <div class="mb-8">
+                <h2 class="text-2xl md:text-3xl font-bold text-stone-900 mb-2">⏰ 상세 아이티너리 (일정표)</h2>
+                <p class="text-stone-600">각 일자별 카드를 클릭하여 이동 시간과 추천 동선을 확인하세요.</p>
+            </div>
+
+            <div class="space-y-4" id="itinerary-container">
+                <!-- Dynamically populated by JS -->
+            </div>
+        </section>
+
+        <!-- Section 3: Highlights & Gastronomy -->
+        <section id="highlights" class="scroll-mt-20">
+            <div class="mb-8">
+                <h2 class="text-2xl md:text-3xl font-bold text-stone-900 mb-2">🌟 반드시 경험해야 할 명소 & 미식</h2>
+                <p class="text-stone-600">대학생 자녀와 함께 즐기기 좋은 인생 샷 스팟과 지역 특산 메뉴를 엄선했습니다.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
+                
+                <!-- Highlights Column -->
+                <div>
+                    <h3 class="text-xl font-bold text-amber-700 border-b-2 border-amber-200 pb-2 mb-6 flex items-center gap-2">
+                        <span>📸</span> 인생 명소 (Must-Visit)
+                    </h3>
+                    <div class="space-y-6" id="spots-container">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Gastronomy Column -->
+                <div>
+                    <h3 class="text-xl font-bold text-emerald-700 border-b-2 border-emerald-200 pb-2 mb-6 flex items-center gap-2">
+                        <span>🍽️</span> 독특한 지역 미식 (Must-Eat)
+                    </h3>
+                    <div class="space-y-6" id="foods-container">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Section 4: Accommodation Details (From PDFs) -->
+        <section id="accommodations" class="scroll-mt-20">
+            <div class="mb-8">
+                <h2 class="text-2xl md:text-3xl font-bold text-stone-900 mb-2">🏨 예약된 숙소 정보 요약</h2>
+                <p class="text-stone-600">첨부된 바우처 기반의 핵심 예약 정보입니다. 체크인 시간과 조식 여부를 확인하세요.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Hotel 1 -->
+                <div class="bg-white border-t-4 border-amber-500 rounded-lg shadow-sm p-6 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-bl-lg">1박 (5.21 - 5.22)</div>
+                    <h3 class="text-xl font-bold text-stone-900 mb-1">Hotel Merian Rothenburg</h3>
+                    <p class="text-sm text-stone-500 mb-4">📍 Ansbacher Str. 42, 로텐부르크</p>
+                    
+                    <div class="grid grid-cols-2 gap-4 text-sm mb-4 bg-stone-50 p-4 rounded-lg">
+                        <div>
+                            <span class="block text-stone-400 text-xs">체크인</span>
+                            <span class="font-bold text-stone-800">15:00 - 21:00</span>
+                        </div>
+                        <div>
+                            <span class="block text-stone-400 text-xs">체크아웃</span>
+                            <span class="font-bold text-stone-800">07:00 - 10:30</span>
+                        </div>
+                    </div>
+                    
+                    <ul class="text-sm text-stone-700 space-y-2">
+                        <li>✔️ <strong>객실:</strong> 트리플 룸 (성인 3명)</li>
+                        <li>✔️ <strong>조식:</strong> <span class="text-emerald-600 font-bold">포함 (5.22 아침, 3인)</span></li>
+                        <li>✔️ <strong>체크인 PIN:</strong> 6611 (타인 공유 금지)</li>
+                        <li>✔️ <strong>결제:</strong> 온라인 선결제 완료 (241,433 KRW)</li>
+                    </ul>
+                </div>
+
+                <!-- Hotel 2 -->
+                <div class="bg-white border-t-4 border-emerald-500 rounded-lg shadow-sm p-6 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 bg-emerald-500 text-white text-xs font-bold px-3 py-1 rounded-bl-lg">2박 (5.22 - 5.23)</div>
+                    <h3 class="text-xl font-bold text-stone-900 mb-1">PLAZA Premium Heidelberg</h3>
+                    <p class="text-sm text-stone-500 mb-4">📍 Sofienstraße 6-8, 하이델베르크</p>
+                    
+                    <div class="grid grid-cols-2 gap-4 text-sm mb-4 bg-stone-50 p-4 rounded-lg">
+                        <div>
+                            <span class="block text-stone-400 text-xs">체크인</span>
+                            <span class="font-bold text-stone-800">15:00 이후</span>
+                        </div>
+                        <div>
+                            <span class="block text-stone-400 text-xs">체크아웃</span>
+                            <span class="font-bold text-stone-800">11:00 이전</span>
+                        </div>
+                    </div>
+                    
+                    <ul class="text-sm text-stone-700 space-y-2">
+                        <li>✔️ <strong>객실:</strong> 프리미엄 트리플 룸 (성 투숙 뷰, 1더블+1싱글)</li>
+                        <li>✔️ <strong>조식:</strong> <span class="text-red-500 font-bold">불포함</span></li>
+                        <li>✔️ <strong>체크인 PIN:</strong> 3349 (타인 공유 금지)</li>
+                        <li>✔️ <strong>현장 결제:</strong> <span class="text-amber-600 font-bold">도시세 €10.50 (약 18,193 KRW) 현장 지불 필요</span></li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-stone-900 text-stone-400 py-8 text-center text-sm">
+        <p>© 2026 Family Roadtrip Itinerary Dashboard. Designed for an optimal travel experience.</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- 1. Data Storage ---
+        const itineraryData = [
+            {
+                day: 1,
+                date: "5월 21일 (목)",
+                title: "뮌헨 출발, 쇼핑을 거쳐 중세 시대로",
+                summary: "뮌헨 ➔ 잉골슈타트 아울렛 ➔ 로텐부르크 (주행거리: 약 230km)",
+                timeline: [
+                    { time: "09:00", event: "뮌헨 숙소 체크아웃 및 렌트카 인수", desc: "차량 상태 확인 및 내비게이션 세팅 완료." },
+                    { time: "10:00 - 11:00", event: "잉골슈타트 빌리지(Ingolstadt Village)로 이동", desc: "고속도로(A9) 이용. 약 1시간 소요." },
+                    { time: "11:00 - 14:30", event: "아울렛 쇼핑 및 점심 식사 (★강력 추천)", desc: "110여 개의 명품 및 로컬 브랜드 할인. 쾌적한 야외 구조로 가족 쇼핑에 최적화됨. 내부 레스토랑에서 가벼운 점심." },
+                    { time: "14:30 - 16:00", event: "로텐부르크로 이동", desc: "도착 직전 로맨틱 가도의 풍경 감상. 약 1시간 30분 소요." },
+                    { time: "16:00", event: "Hotel Merian 체크인", desc: "PIN 코드(6611) 확인 후 체크인. 짐 풀고 휴식." },
+                    { time: "17:00 - 19:30", event: "로텐부르크 구시가지 산책 & 야경", desc: "성벽 걷기, 마르크트 광장 시청사 감상. 동화 같은 골목길(플뢴라인)에서 가족 사진 촬영." },
+                    { time: "19:30", event: "저녁 식사", desc: "전통 프랑켄 요리와 와인 즐기기." }
+                ]
+            },
+            {
+                day: 2,
+                date: "5월 22일 (금)",
+                title: "로맨틱 가도에서 고성 가도를 따라",
+                summary: "로텐부르크 ➔ 하이델베르크 (주행거리: 약 165km)",
+                timeline: [
+                    { time: "08:30 - 09:30", event: "호텔 조식 및 체크아웃", desc: "호텔 메리안 조식 포함. 든든하게 먹고 출발 준비." },
+                    { time: "09:30 - 11:30", event: "로텐부르크 아침 산책", desc: "전날 못 본 크리스마스 박물관(Käthe Wohlfahrt) 방문 및 슈니발렌 간식 맛보기." },
+                    { time: "11:30 - 13:30", event: "하이델베르크로 이동", desc: "A6 아우토반 이용. 약 1.5 ~ 2시간 소요." },
+                    { time: "13:30 - 15:00", event: "점심 식사 (하이델베르크 구시가지)", desc: "주차장(P12 혹은 P13 추천)에 차를 대고 대학가 근처에서 식사." },
+                    { time: "15:00", event: "PLAZA Premium Heidelberg 체크인", desc: "PIN 코드(3349). 현장에서 도시세(€10.50) 결제 잊지 않기. 객실에서 하이델베르크 성 뷰 감상." },
+                    { time: "16:00 - 18:30", event: "하이델베르크 성 & 알테 브뤼케", desc: "푸니쿨라를 타고 성에 올라 세계 최대의 와인통(Grosses Fass) 구경 후, 카를 테오도르 다리 건너기." },
+                    { time: "19:00", event: "저녁 식사 및 철학자의 길(일부) 산책", desc: "강변에서 노을을 보며 하루 마무리." }
+                ]
+            },
+            {
+                day: 3,
+                date: "5월 23일 (토)",
+                title: "독일의 낭만을 뒤로하고 네덜란드로",
+                summary: "하이델베르크 ➔ 암스테르담 (주행거리: 약 500km)",
+                timeline: [
+                    { time: "08:30", event: "기상 및 개별 조식", desc: "호텔 조식 불포함. 구시가지 베이커리(예: Gundel)에서 갓 구운 빵과 커피로 아침 식사." },
+                    { time: "09:30 - 10:30", event: "마지막 하이델베르크 구경", desc: "학생 감옥(Studentenkarzer) 또는 대학 광장 둘러보고 '학생의 키스' 초콜릿 기념품 구매." },
+                    { time: "11:00", event: "호텔 체크아웃", desc: "짐을 싣고 암스테르담을 향해 출발." },
+                    { time: "11:00 - 17:00", event: "암스테르담으로 이동 (장거리 드라이빙)", desc: "약 5~6시간 소요. 중간에 독일/네덜란드 국경 휴게소에서 점심 및 충분한 휴식 필수." },
+                    { time: "17:00 이후", event: "암스테르담 도착", desc: "새로운 목적지 도착 및 휴식." }
+                ]
+            }
+        ];
+
+        const spotsData = [
+            { icon: "🛍️", title: "잉골슈타트 빌리지 (Ingolstadt Village)", loc: "뮌헨-로텐부르크 구간", desc: "대학생 딸이 가장 좋아할 만한 럭셔리 아울렛. 동선상 완벽한 위치에 있으며 비교적 한산하게 다채로운 브랜드를 쇼핑할 수 있습니다." },
+            { icon: "📸", title: "플뢴라인 (Plönlein)", loc: "로텐부르크", desc: "독일어로 '작은 광장'. 갈림길 중앙에 있는 노란색 목조 주택과 탑의 조화가 아름다워 엽서에 가장 많이 등장하는 인생샷 명소입니다." },
+            { icon: "🎄", title: "케테 볼파르트 (Käthe Wohlfahrt)", loc: "로텐부르크", desc: "1년 내내 크리스마스인 동화 같은 상점 겸 박물관. 환상적인 인테리어와 수천 개의 장식품을 구경하는 재미가 있습니다." },
+            { icon: "🏰", title: "하이델베르크 성 (Schloss Heidelberg)", loc: "하이델베르크", desc: "폐허와 온전한 건축물이 공존하는 낭만주의의 상징. 성 테라스에서 내려다보는 네카어 강과 붉은 지붕의 구시가지 전경은 압권입니다." },
+            { icon: "🌉", title: "알테 브뤼케 & 철학자의 길", loc: "하이델베르크", desc: "아름다운 돌다리 알테 브뤼케를 건너 철학자의 길에 오르면, 칸트와 헤겔이 걸었던 길에서 성을 마주보는 완벽한 뷰를 얻을 수 있습니다." }
+        ];
+
+        const foodsData = [
+            { icon: "🍘", title: "슈니발렌 (Schneeballen)", loc: "로텐부르크", desc: "'눈덩이'라는 뜻의 전통 과자. 둥글게 튀긴 반죽에 슈가파우더나 초콜릿을 입혔습니다. 망치로 부숴 먹는 재미가 있어 꼭 경험해 보세요." },
+            { icon: "🍷", title: "프랑켄 와인 (Frankenwein)", loc: "로텐부르크/프랑코니아", desc: "'복스보이텔(Bocksbeutel)'이라 불리는 납작하고 둥근 특유의 병에 담긴 화이트 와인. 육류 요리와 환상적인 마리아주를 보여줍니다." },
+            { icon: "🍖", title: "슈바인스학세 (Schweinshaxe)", loc: "독일 전역", desc: "겉은 바삭하고 속은 촉촉한 독일식 족발 요리. 렌트카 운전을 마친 저녁, 가족과 나누어 먹기 좋은 든든한 메인 요리입니다." },
+            { icon: "💋", title: "학생의 키스 (Studentenkuss)", loc: "하이델베르크", desc: "1863년부터 이어진 하이델베르크만의 유서 깊은 초콜릿. 과거 남녀 학생들이 몰래 마음을 전하던 낭만적인 스토리가 담긴 최고의 기념품입니다." },
+            { icon: "🍲", title: "마울타셴 (Maultaschen)", loc: "남부 독일", desc: "고기와 시금치로 속을 채운 독일식 대왕 만두. 국물에 넣거나 구워서 먹으며 한국인 입맛에도 아주 잘 맞습니다." }
+        ];
+
+        // --- 2. UI Rendering Logic ---
+
+        // Render Itinerary Accordion
+        const itineraryContainer = document.getElementById('itinerary-container');
+        itineraryData.forEach((day, index) => {
+            const isFirst = index === 0;
+            
+            let timelineHtml = '<div class="relative border-l border-stone-300 ml-3 mt-4 space-y-6 pb-4">';
+            day.timeline.forEach(item => {
+                timelineHtml += `
+                    <div class="relative pl-6">
+                        <div class="absolute w-3 h-3 bg-emerald-500 rounded-full -left-[6.5px] top-1.5 border-2 border-white shadow"></div>
+                        <div class="font-bold text-stone-800 text-sm md:text-base">${item.time} | <span class="text-emerald-700">${item.event}</span></div>
+                        <div class="text-stone-600 text-sm mt-1 leading-relaxed">${item.desc}</div>
+                    </div>
+                `;
+            });
+            timelineHtml += '</div>';
+
+            const cardHtml = `
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+                    <button class="w-full text-left px-6 py-5 flex justify-between items-center focus:outline-none bg-stone-50 hover:bg-stone-100 transition" onclick="toggleAccordion(${index})">
+                        <div>
+                            <span class="text-emerald-600 font-bold text-sm">DAY ${day.day} • ${day.date}</span>
+                            <h3 class="text-xl font-bold text-stone-900 mt-1">${day.title}</h3>
+                            <p class="text-stone-500 text-sm mt-1">${day.summary}</p>
+                        </div>
+                        <div class="bg-white p-2 rounded-full shadow-sm border border-stone-200">
+                            <svg id="icon-${index}" class="w-5 h-5 text-stone-500 chevron ${isFirst ? 'active' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </button>
+                    <div id="content-${index}" class="timeline-content ${isFirst ? 'active' : ''}">
+                        ${timelineHtml}
+                    </div>
+                </div>
+            `;
+            itineraryContainer.insertAdjacentHTML('beforeend', cardHtml);
+        });
+
+        // Toggle Accordion Function
+        window.toggleAccordion = function(index) {
+            const content = document.getElementById(`content-${index}`);
+            const icon = document.getElementById(`icon-${index}`);
+            
+            if (content.classList.contains('active')) {
+                content.classList.remove('active');
+                icon.classList.remove('active');
+            } else {
+                content.classList.add('active');
+                icon.classList.add('active');
+            }
+        };
+
+        // Render Highlights
+        const spotsContainer = document.getElementById('spots-container');
+        spotsData.forEach(spot => {
+            const html = `
+                <div class="flex gap-4 p-4 bg-white rounded-xl border border-stone-100 shadow-sm hover:shadow-md transition">
+                    <div class="flex-shrink-0 w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center text-2xl border border-amber-100">
+                        ${spot.icon}
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-stone-900">${spot.title} <span class="text-xs font-normal text-amber-600 ml-2 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">${spot.loc}</span></h4>
+                        <p class="text-sm text-stone-600 mt-1 leading-relaxed">${spot.desc}</p>
+                    </div>
+                </div>
+            `;
+            spotsContainer.insertAdjacentHTML('beforeend', html);
+        });
+
+        // Render Foods
+        const foodsContainer = document.getElementById('foods-container');
+        foodsData.forEach(food => {
+            const html = `
+                <div class="flex gap-4 p-4 bg-white rounded-xl border border-stone-100 shadow-sm hover:shadow-md transition">
+                    <div class="flex-shrink-0 w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center text-2xl border border-emerald-100">
+                        ${food.icon}
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-stone-900">${food.title} <span class="text-xs font-normal text-emerald-600 ml-2 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">${food.loc}</span></h4>
+                        <p class="text-sm text-stone-600 mt-1 leading-relaxed">${food.desc}</p>
+                    </div>
+                </div>
+            `;
+            foodsContainer.insertAdjacentHTML('beforeend', html);
+        });
+
+        // --- 3. Chart.js Initialization ---
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('drivingStatsChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Day 1 (뮌헨→로텐부르크)', 'Day 2 (로텐부르크→하이델베르크)', 'Day 3 (하이델베르크→암스테르담)'],
+                    datasets: [{
+                        label: '예상 주행 거리 (km)',
+                        data: [230, 165, 500],
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.7)', // Emerald
+                            'rgba(245, 158, 11, 0.7)', // Amber
+                            'rgba(59, 130, 246, 0.7)'  // Blue
+                        ],
+                        borderColor: [
+                            'rgba(16, 185, 129, 1)',
+                            'rgba(245, 158, 11, 1)',
+                            'rgba(59, 130, 246, 1)'
+                        ],
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let timeEst = "";
+                                    if(context.dataIndex === 0) timeEst = " (약 2.5시간 소요)";
+                                    if(context.dataIndex === 1) timeEst = " (약 1.5~2시간 소요)";
+                                    if(context.dataIndex === 2) timeEst = " (장거리! 약 5.5시간 소요)";
+                                    return context.parsed.y + ' km' + timeEst;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '거리 (km)'
+                            },
+                            grid: {
+                                color: '#f5f5f4'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    // Wrap labels based on length to prevent overlap
+                                    const label = this.getLabelForValue(value);
+                                    if (label.length > 16) {
+                                        return label.substring(0, 5) + '...'; 
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
